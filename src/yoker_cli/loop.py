@@ -1,4 +1,4 @@
-"""``yoker loop <source>`` subcommand handler — interval execution.
+"""``yoker loop --source <source>`` subcommand handler — interval execution.
 
 Moved from :mod:`yoker.cli.loop` (yoker-core) in the W3 yoker-cli extraction.
 
@@ -51,25 +51,17 @@ from yoker.session import Session
 from yoker_cli.ui import BatchUIHandler, UIBridge
 
 if TYPE_CHECKING:
-  from yoker.cli.commands import LoopConfig
+  from yoker.cli.sources import LoadedSource
 
-# CLI scaffolding that stays in yoker-core (shared inspect/init/config).
-from yoker_cli.core_stubs import (
-  MAX_PROMPT_BYTES,
-  LoadedSource,
-  abort,
-  check_enabled,
-  load_source,
-  load_subcommand_config,
-  load_subcommand_config_with_manifest,
-  parse_run_overrides,
-  register_source_agents,
-  resolve_agent_and_prompt,
-  resolve_source,
-  safe_cleanup,
-)
+  from yoker_cli.config import LoopConfig
 
 logger = get_logger(__name__)
+
+# NOTE (de-shim): LoadedSource resolves directly from `yoker.cli.sources` (the
+# single source of truth). The shared yoker-core scaffolding (yoker.cli.shared)
+# and sources (yoker.cli.sources — relocates in core 0.15; the floor pin
+# guards the path) are imported lazily inside run_loop() so the plugin-loader
+# scan keeps its light module import of this handler module.
 
 # Stop after this many consecutive failures (M1 remediation).
 MAX_CONSECUTIVE_FAILURES = 3
@@ -78,15 +70,36 @@ _BACKOFF_BASE = 2
 
 
 def run_loop(plugin_packages: list[str]) -> None:
-  """Run the ``yoker loop <source>`` subcommand.
+  """Run the ``yoker loop --source <source>`` subcommand.
 
   Args:
     plugin_packages: Plugin packages from ``--with`` flags (shared with chat).
   """
-  from yoker.cli.commands import LoopConfig  # lazy: keep yoker_cli import light
+  # Parse --agent and --prompt via local argparse (not Clevis — these are not
+  # Config fields). Strip them from sys.argv before Clevis parses LoopConfig.
+  from yoker.cli.shared import (
+    MAX_PROMPT_BYTES,
+    abort,
+    check_enabled,
+    load_subcommand_config,
+    load_subcommand_config_with_manifest,
+    parse_run_overrides,
+    resolve_agent_and_prompt,
+    safe_cleanup,
+  )
+  from yoker.cli.sources import load_source, resolve_source
+
+  from yoker_cli.config import LoopConfig
 
   cli_agent, cli_prompt, sys.argv = parse_run_overrides(sys.argv)
-
+  # argv normalization for clevis's subcommand-shaped parse (run.py parity):
+  # clevis get_args parses sys.argv[1:] via the registered `loop` subparser,
+  # so argv[1:] must start with the cmd token. In-process invocation (tests)
+  # sets real-style argv ["yoker-cli", "loop", ...]: already correct.
+  # Direct empty invocation: seed ['loop', ''] so clevis sees the cmd token
+  # and the source resolves as empty → the "requires a source" contract.
+  if not sys.argv:
+    sys.argv = ["loop", ""]
   try:
     config = load_subcommand_config(LoopConfig)
   except (ValueError, SecurityError) as e:
@@ -95,7 +108,7 @@ def run_loop(plugin_packages: list[str]) -> None:
   check_enabled(config)
 
   if not config.source:
-    abort("Error: yoker loop requires a source. Usage: yoker loop <source>\n", 1)
+    abort("Error: yoker loop requires a source. Usage: yoker loop --source <source>\n", 1)
 
   CONSOLE_LOGGING = os.environ.get("YOKER_CONSOLE_LOGGING", "NO") != "NO"
   configure_logging(config.logging, console=CONSOLE_LOGGING)
@@ -278,6 +291,9 @@ async def _run_iteration(
     extra_plugins=tuple(plugin_packages),
     session_id=session_id,
   ) as session:
+    # Register source agent definitions (source wins on conflict — owner-confirmed).
+    from yoker.cli.shared import register_source_agents
+
     register_source_agents(session, loaded)
 
     if loaded.components.tools:

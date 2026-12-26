@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "yoker-cli"
 version = "0.1.0"
-description = "The interactive chat CLI for yoker — `yoker-cli chat`, with run/loop; plugs into the `yoker` router as the `cli` namespace"
+description = "The interactive chat CLI for yoker — chat, run, loop"
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.11"
@@ -24,7 +24,8 @@ classifiers = [
 ]
 keywords = ["agent", "llm", "yoker", "chat", "cli", "harness"]
 dependencies = [
-  "yoker-core>=0.14.1",
+  "yoker-core>=0.14.1,<0.15",
+  "clevis[tomlev]>=0.7.0",
   "prompt_toolkit>=3.0.0",
   "rich>=14.0.0",
   "pyfiglet>=1.0.4",
@@ -55,7 +56,14 @@ dev = [
 ]
 
 [tool.uv.sources]
+# DEV-ONLY path link (never published): resolves yoker-core to the sibling
+# checkout for local dev; uv strips [tool.uv.sources] from the sdist/wheel
+# resolution when building/publishing (STANDARDS.md). The runtime requirement
+# above (yoker-core>=0.14.1,<0.15) is what a published install resolves.
 yoker-core = { path = "../yoker-core", editable = true }
+# DEV-ONLY: pin clevis to the local C4 build until clevis 0.8.0 (parser=
+# support) is on PyPI; then this line goes and >=0.7.0 picks it up.
+clevis = { path = "../../clevis", editable = true }
 
 [project.urls]
 Homepage = "https://github.com/christophevg/yoker-cli"
@@ -65,6 +73,13 @@ Issues = "https://github.com/christophevg/yoker-cli/issues"
 
 [project.scripts]
 yoker-cli = "yoker_cli.__main__:main"
+
+# DEC-22: installation IS registration. The umbrella's dispatcher
+# (yoker_dispatch.__main__) reads this group; the entry-point NAME is the
+# command namespace (`yoker cli ...`), the VALUE is the module whose
+# main() runs it (no colon → ep.load() imports the module directly).
+[project.entry-points."yoker.commands"]
+cli = "yoker_cli.__main__"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/yoker_cli"]

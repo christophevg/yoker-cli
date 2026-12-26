@@ -1,4 +1,4 @@
-"""``yoker run <source>`` subcommand handler — the flagship capability.
+"""``yoker run --source <source>`` subcommand handler — the flagship capability.
 
 Moved from :mod:`yoker.cli.run` (yoker-core) in the W3 yoker-cli extraction.
 
@@ -44,40 +44,53 @@ from yoker.session import Session
 from yoker_cli.ui import BatchUIHandler, UIBridge
 
 if TYPE_CHECKING:
-  from yoker.cli.commands import RunConfig
+  from yoker.cli.sources import LoadedSource, ResolvedSource
 
-# CLI scaffolding that stays in yoker-core (shared inspect/init/config).
-from yoker_cli.core_stubs import (  # noqa: F401 — ResolvedSource re-exported
-  MAX_PROMPT_BYTES,
-  LoadedSource,
-  ResolvedSource,
-  abort,
-  check_enabled,
-  load_source,
-  load_subcommand_config,
-  load_subcommand_config_with_manifest,
-  parse_run_overrides,
-  register_source_agents,
-  resolve_agent_and_prompt,
-  resolve_source,
-  safe_cleanup,
-)
+  from yoker_cli.config import RunConfig
 
 logger = get_logger(__name__)
 
+# NOTE: the shim-era `ResolvedSource`/`LoadedSource` re-exports from
+# `yoker_cli.core_stubs` are gone (de-shim): consumers import them directly
+# from `yoker.cli.sources`, the single source of truth. The shared yoker-core
+# scaffolding (yoker.cli.shared) and sources (yoker.cli.sources — relocates in
+# core 0.15; the floor pin guards the path) are imported lazily inside
+# run_run() so the plugin-loader scan keeps its light module import of this
+# handler module.
+
 
 def run_run(plugin_packages: list[str]) -> None:
-  """Run the ``yoker run <source>`` subcommand.
+  """Run the ``yoker run --source <source>`` subcommand.
 
   Args:
     plugin_packages: Plugin packages from ``--with`` flags (shared with chat).
   """
-  from yoker.cli.commands import RunConfig  # lazy: keep yoker_cli import light
-
   # Parse --agent and --prompt via local argparse (not Clevis — these are not
   # Config fields). Strip them from sys.argv before Clevis parses RunConfig.
-  cli_agent, cli_prompt, sys.argv = parse_run_overrides(sys.argv)
+  from yoker.cli.shared import (
+    MAX_PROMPT_BYTES,
+    abort,
+    check_enabled,
+    load_subcommand_config,
+    load_subcommand_config_with_manifest,
+    parse_run_overrides,
+    resolve_agent_and_prompt,
+    safe_cleanup,
+  )
+  from yoker.cli.sources import load_source, resolve_source
 
+  from yoker_cli.config import RunConfig
+
+  cli_agent, cli_prompt, sys.argv = parse_run_overrides(sys.argv)
+  # argv normalization for clevis's subcommand-shaped parse: clevis get_args
+  # parses `raw_args = sys.argv[1:] if args is None else list(args)` via the
+  # registered `run` subparser, so argv[1:] must start with the cmd token.
+  # In-process invocation (tests) sets real-style argv ["yoker-cli", "run",
+  # ...] → argv[1:] = ["run", ...]: already correct, nothing to do.
+  # Direct empty invocation: seed ['run', ''] so clevis sees the cmd token
+  # and the source resolves as empty → the "requires a source" contract.
+  if not sys.argv:
+    sys.argv = ["run", ""]
   try:
     config = load_subcommand_config(RunConfig)
   except (ValueError, SecurityError) as e:
@@ -86,7 +99,7 @@ def run_run(plugin_packages: list[str]) -> None:
   check_enabled(config)
 
   if not config.source:
-    abort("Error: yoker run requires a source. Usage: yoker run <source>\n", 1)
+    abort("Error: yoker run requires a source. Usage: yoker run --source <source>\n", 1)
 
   CONSOLE_LOGGING = os.environ.get("YOKER_CONSOLE_LOGGING", "NO") != "NO"
   configure_logging(config.logging, console=CONSOLE_LOGGING)
@@ -178,6 +191,8 @@ async def _run_source(
     session_id=session_id,
   ) as session:
     # Register source agent definitions (source wins on conflict — owner-confirmed).
+    from yoker.cli.shared import register_source_agents
+
     register_source_agents(session, loaded)
 
     # Register source tools and skills onto the primary agent.

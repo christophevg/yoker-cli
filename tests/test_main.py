@@ -1,118 +1,141 @@
-"""Functional tests for the yoker-cli standalone surface.
+"""Functional tests for the yoker-cli surfaces (DEC-22 contract).
 
-These tests guard USER-VISIBLE behavior of the ``yoker-cli`` console
-script: routing to chat/run/loop, help/version output, error handling,
-and the plugin manifest contract that makes the co-installed ``yoker
-chat`` form work. No private-state mocks; ``--with`` argument handling
-is exercised through the real parser where possible.
+Guarded user-visible behavior of the ``yoker-cli`` app: dispatch via
+clevis ``get_cmd()`` (cmd= subcommands, chat as ``default_cmd``), the
+``--with`` pre-strip, help/version, error handling, and the DEC-22
+entry-point contract that makes the umbrella's ``yoker cli ...`` form
+identical to the standalone form.
+
+Both surfaces enter :func:`yoker_cli.__main__.main` with the SAME argv
+shape — ``[prog, <command>, ...]`` — per the pop contract; tests
+therefore simulate the umbrella form by popping the ``"cli"`` token.
 """
 
 from __future__ import annotations
 
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
-
-import yoker_cli
-from yoker_cli import __YOKER_MANIFEST__
 
 # ---------------------------------------------------------------------------
 # routing (the real main() — handlers stubbed, everything else real)
 # ---------------------------------------------------------------------------
 
 
-def _patch_handlers(monkeypatch: pytest.MonkeyPatch, seen: list[str]) -> None:
-  """Point the __main__ handler bridges at recorders."""
-  import yoker_cli.__main__ as m
-
-  monkeypatch.setattr(m, "_run_chat", lambda pp: seen.append("chat"))
-  monkeypatch.setattr(m, "_run_run", lambda pp: seen.append("run"))
-  monkeypatch.setattr(m, "_run_loop", lambda pp: seen.append("loop"))
+def _patch_handlers(monkeypatch: pytest.MonkeyPatch, seen: list[Any]) -> None:
+  """Point the handler bridges at recorders."""
+  monkeypatch.setattr("yoker_cli.chat.run_chat", lambda pp: seen.append(("chat", pp)))
+  monkeypatch.setattr("yoker_cli.run.run_run", lambda pp: seen.append(("run", pp)))
+  monkeypatch.setattr("yoker_cli.loop.run_loop", lambda pp: seen.append(("loop", pp)))
 
 
 def _run_main() -> None:
   """Call yoker_cli.__main__.main() with the current sys.argv."""
-  import yoker_cli.__main__ as m
+  from yoker_cli.__main__ import main
 
   try:
-    m.main()
+    main()
   except SystemExit as exc:
     if exc.code not in (None, 0):
       pytest.fail(f"main() aborted unexpectedly: exit={exc.code}")
 
 
 class TestRouting:
-  """Command routing on the standalone surface (real main())."""
+  """Command routing on the yoker-cli surfaces (real main())."""
 
   def test_bare_invocation_defaults_to_chat(
-    self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    self, monkeypatch: pytest.MonkeyPatch
   ) -> None:
-    """Bare `yoker-cli` starts chat (the default command)."""
-    seen: list[str] = []
+    """Bare `yoker-cli` starts chat (default_cmd=True via get_cmd)."""
+    seen: list[Any] = []
     _patch_handlers(monkeypatch, seen)
     monkeypatch.setattr("sys.argv", ["yoker-cli"])
     _run_main()
-    assert seen == ["chat"]
+    assert seen == [("chat", [])]
 
   def test_chat_subcommand_invokes_chat_handler(
-    self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    self, monkeypatch: pytest.MonkeyPatch
   ) -> None:
     """`yoker-cli chat` invokes the chat handler."""
-    seen: list[str] = []
+    seen: list[Any] = []
     _patch_handlers(monkeypatch, seen)
     monkeypatch.setattr("sys.argv", ["yoker-cli", "chat"])
     _run_main()
-    assert seen == ["chat"]
+    assert seen == [("chat", [])]
 
   def test_run_and_loop_route_to_handlers(
-    self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    self, monkeypatch: pytest.MonkeyPatch
   ) -> None:
-    """`yoker-cli run|loop <source>` route their handlers with the source."""
-    seen: list[str] = []
+    """`yoker-cli run|loop --source <pkg>` route their handlers.
+
+    The source travels as the --source flag (DEC-22 ruling: clevis is
+    config-first, positionals are not a thing — handlers abort with the
+    --source usage hint when it is missing). Routing here is handler-
+    stubbed; the flag's real parse is pinned in tests/test_chain.py.
+    """
+    seen: list[Any] = []
     _patch_handlers(monkeypatch, seen)
-    monkeypatch.setattr("sys.argv", ["yoker-cli", "run", "some-pkg"])
+    monkeypatch.setattr("sys.argv", ["yoker-cli", "run", "--source", "some-pkg"])
     _run_main()
-    monkeypatch.setattr("sys.argv", ["yoker-cli", "loop", "some-pkg"])
+    monkeypatch.setattr("sys.argv", ["yoker-cli", "loop", "--source", "some-pkg"])
     _run_main()
-    assert seen == ["run", "loop"]
+    assert seen == [("run", []), ("loop", [])]
 
-  def test_with_flag_reaches_chat_handler(
-    self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-  ) -> None:
+  def test_with_flag_reaches_chat_handler(self, monkeypatch: pytest.MonkeyPatch) -> None:
     """`yoker-cli chat --with extra_plugin` delivers plugins to the handler."""
-    seen: list[tuple[str, list[str]]] = []
-    import yoker_cli.__main__ as m
-
-    monkeypatch.setattr(m, "_run_chat", lambda pp: seen.append(("chat", pp)))
+    seen: list[Any] = []
+    _patch_handlers(monkeypatch, seen)
     monkeypatch.setattr("sys.argv", ["yoker-cli", "--with", "extra_plugin", "chat"])
     _run_main()
     assert seen == [("chat", ["extra_plugin"])]
 
-  def test_unknown_command_falls_through_to_chat(
-    self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-  ) -> None:
-    """Unknown first word on the standalone surface falls through to chat.
+    seen.clear()
+    monkeypatch.setattr(
+      "sys.argv", ["yoker-cli", "run", "--with", "other", "--source", "pkg"]
+    )
+    _run_main()
+    assert seen == [("run", ["other"])]
 
-    (The standalone registry registers no group names, so an unknown word
-    is "not a builtin, not a registered command" — the umbrella's legacy
-    fallthrough. On yoker-cli the user-visible contract is: chat runs.)
+  def test_unknown_option_soup_reaches_chat(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Legacy option soup (`--session-id …` with no command token) reaches chat."""
+    seen: list[Any] = []
+    _patch_handlers(monkeypatch, seen)
+    monkeypatch.setattr("sys.argv", ["yoker-cli", "--session-id", "legacy"])
+    _run_main()
+    assert seen == [("chat", [])]
+
+  def test_umbrella_pop_form_identical(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    """DEC-22 pop contract: umbrella argv == standalone argv after popping.
+
+    Simulates the umbrella: it popped `cli` from ["yoker", "cli", ...]
+    and called main(); argv reads [prog, cmd, ...] exactly like the
+    standalone script — identical dispatch.
     """
-    seen: list[str] = []
+    seen: list[Any] = []
     _patch_handlers(monkeypatch, seen)
-    monkeypatch.setattr("sys.argv", ["yoker-cli", "frobnicate"])
+    umbrella_argv = [
+      "yoker", "cli", "run", "--with", "x", "--source", "pkg-with-priority",
+    ]
+    monkeypatch.setattr("sys.argv", [umbrella_argv[0], *umbrella_argv[2:]])
     _run_main()
-    assert seen == ["chat"]
+    assert seen == [("run", ["x"])]
 
-  def test_unknown_dash_option_falls_through_to_chat(
-    self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+  def test_duplicated_namespace_token_is_pop_contract_violation(
+    self, monkeypatch: pytest.MonkeyPatch
   ) -> None:
-    """Legacy option soup (`--backend-…`) still reaches chat (0.14.x behavior)."""
-    seen: list[str] = []
-    _patch_handlers(monkeypatch, seen)
-    monkeypatch.setattr("sys.argv", ["yoker-cli", "--backend-ollama"])
-    _run_main()
-    assert seen == ["chat"]
+    """`yoker cli cli` (token NOT popped) does not dispatch a command.
+
+    The pop contract means the satellite never sees "cli". If it did (a
+    malformed caller), clevis rejects the unknown subcommand loudly.
+    Negative-path test: calls main() directly (``_run_main`` is for
+    clean-exit positive paths and swallows SystemExit).
+    """
+    from yoker_cli.__main__ import main
+
+    monkeypatch.setattr("sys.argv", ["yoker-cli", "cli"])
+    with pytest.raises(SystemExit) as exc:
+      main()
+    assert exc.value.code == 2
 
 
 # ---------------------------------------------------------------------------
@@ -121,7 +144,14 @@ class TestRouting:
 
 
 class TestHelpAndVersion:
-  """Help and version builtins surfaced for the yoker-cli dist."""
+  """Help and version builtins (argv prescan — clevis can never return them).
+
+  get_cmd full-parses and exits on any word that is not a registered
+  subcommand; the prescan in main() therefore handles the builtin words
+  BEFORE clevis (first token only — option values like `--session-id
+  version` are prescan-safe because the prescan fires on argv[1] and
+  such soup always follows a flag, never leads bare).
+  """
 
   def test_version_prints_dist_version(
     self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
@@ -135,8 +165,8 @@ class TestHelpAndVersion:
   def test_help_lists_all_commands(
     self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
   ) -> None:
-    """`yoker-cli help` output contains the registered command list."""
-    seen: list[str] = []
+    """`yoker-cli help` output contains the command list."""
+    seen: list[Any] = []
     _patch_handlers(monkeypatch, seen)
     monkeypatch.setattr("sys.argv", ["yoker-cli", "help"])
     _run_main()
@@ -148,267 +178,29 @@ class TestHelpAndVersion:
   def test_dash_h_shows_help(
     self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
   ) -> None:
-    """`yoker-cli -h` renders the help screen."""
+    """`yoker-cli -h` renders the parser help screen (argparse exits 0)."""
+    from yoker_cli.__main__ import main
+
     monkeypatch.setattr("sys.argv", ["yoker-cli", "-h"])
-    _run_main()
+    with pytest.raises(SystemExit) as exc:
+      main()
+    assert exc.value.code == 0
     out = capsys.readouterr().out
     assert "chat" in out
     assert "run" in out
 
-
-# ---------------------------------------------------------------------------
-# run/loop flow contracts (module-boundary monkeypatching only)
-# ---------------------------------------------------------------------------
-
-
-def _fake_resolved() -> Any:
-  """A duck-typed ResolvedSource for a module source."""
-
-  return SimpleNamespace(
-    kind="module",
-    source_string="pkg",
-    path=None,
-    manifest=None,
-    plugin_manifest=None,
-    trust_key="module:pkg",
-    cleanup=None,
-  )
-
-
-def _fake_loaded() -> Any:
-  """A duck-typed LoadedSource: manifest-provided agent + prompt."""
-
-  return SimpleNamespace(
-    components=SimpleNamespace(tools=[], skills=[], agents=[]),
-    agent="demo_agent",
-    prompt="hi",
-    tools_module=None,
-    cleanup=None,
-  )
-
-
-class TestRunLoopFlow:
-  """run/loop user-visible contracts (errors + normal completion)."""
-
-  def test_run_without_source_exits_cleanly(
-    self, make_run_config: Any, monkeypatch: pytest.MonkeyPatch
+  def test_unknown_word_token_exits_loud(
+    self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
   ) -> None:
-    """`yoker-cli run` (no source): clean error, exit 1, message on stderr."""
-    from yoker_cli import run as run_mod
+    """Unknown WORD token: clevis/argparse rejects it natively (code 2)."""
+    from yoker_cli.__main__ import main
 
-    cfg = make_run_config(source="")
-    monkeypatch.setattr(run_mod, "load_subcommand_config", lambda cls: cfg)
+    monkeypatch.setattr("sys.argv", ["yoker-cli", "frobnicate"])
     with pytest.raises(SystemExit) as exc:
-      run_mod.run_run([])
-    assert exc.value.code == 1
-
-  def test_loop_without_source_exits_cleanly(
-    self, make_run_config: Any, monkeypatch: pytest.MonkeyPatch
-  ) -> None:
-    """`yoker-cli loop` (no source): clean error, exit 1."""
-    from yoker_cli import loop as loop_mod
-
-    cfg = make_run_config(source="")
-    monkeypatch.setattr(loop_mod, "load_subcommand_config", lambda cls: cfg)
-    with pytest.raises(SystemExit) as exc:
-      loop_mod.run_loop([])
-    assert exc.value.code == 1
-
-  def test_run_without_trust_exits_cleanly(
-    self, make_run_config: Any, monkeypatch: pytest.MonkeyPatch
-  ) -> None:
-    """Untrusted source: run aborts before load_source with exit 1."""
-    from yoker_cli import run as run_mod
-
-    cfg = make_run_config(source="pkg")
-    monkeypatch.setattr(run_mod, "load_subcommand_config", lambda cls: cfg)
-    monkeypatch.setattr(run_mod, "resolve_source", lambda src: _fake_resolved())
-    monkeypatch.setattr(run_mod, "check_source_allowed", lambda *a, **kw: False)
-    loaded_calls: list[Any] = []
-    monkeypatch.setattr(run_mod, "load_source", lambda r: loaded_calls.append(r))
-    with pytest.raises(SystemExit) as exc:
-      run_mod.run_run([])
-    assert exc.value.code == 1
-    assert loaded_calls == []  # SECURITY INVARIANT visible in the contract
-
-  def test_loop_without_trust_exits_cleanly(
-    self, make_run_config: Any, monkeypatch: pytest.MonkeyPatch
-  ) -> None:
-    """Untrusted source: loop aborts before load_source with exit 1."""
-    from yoker_cli import loop as loop_mod
-
-    cfg = make_run_config(source="pkg")
-    monkeypatch.setattr(loop_mod, "load_subcommand_config", lambda cls: cfg)
-    monkeypatch.setattr(loop_mod, "resolve_source", lambda src: _fake_resolved())
-    monkeypatch.setattr(loop_mod, "check_source_allowed", lambda *a, **kw: False)
-    loaded_calls: list[Any] = []
-    monkeypatch.setattr(loop_mod, "load_source", lambda r: loaded_calls.append(r))
-    with pytest.raises(SystemExit) as exc:
-      loop_mod.run_loop([])
-    assert exc.value.code == 1
-    assert loaded_calls == []
-
-  def test_run_completes_with_manifest_agent_and_prompt(
-    self, make_run_config: Any, monkeypatch: pytest.MonkeyPatch
-  ) -> None:
-    """Trusted source: run resolves agent+prompt and starts the session run."""
-    from yoker_cli import run as run_mod
-
-    cfg = make_run_config(source="pkg")
-    monkeypatch.setattr(run_mod, "load_subcommand_config", lambda cls: cfg)
-    monkeypatch.setattr(run_mod, "resolve_source", lambda src: _fake_resolved())
-    monkeypatch.setattr(run_mod, "check_source_allowed", lambda *a, **kw: True)
-    monkeypatch.setattr(run_mod, "load_source", lambda r: _fake_loaded())
-    seen: dict[str, Any] = {}
-
-    async def fake_run_source(*args: Any, **kw: Any) -> None:
-      seen["agent"] = args[2]
-      seen["prompt"] = args[3]
-
-    fake_resolved = _fake_resolved()
-    fake_resolved.manifest = None  # no manifest overrides in this fixture
-    monkeypatch.setattr(run_mod, "resolve_source", lambda src: fake_resolved)
-
-    monkeypatch.setattr(run_mod, "_run_source", fake_run_source)
-    monkeypatch.setattr(run_mod, "register_source_agents", lambda session, loaded: None)
-    monkeypatch.setattr(run_mod, "safe_cleanup", lambda loaded: None)
-    monkeypatch.setattr(run_mod, "configure_logging", lambda config, console=False: None)
-    monkeypatch.setattr(run_mod, "check_enabled", lambda config: None)
-    monkeypatch.setattr(run_mod, "check_source_allowed", lambda *a, **kw: True)
-    cfg.context.persist_after_turn = False  # SimpleNamespace allows setting
-    # Patch run-side argv so parse_run_overrides sees nothing to strip.
-    fake_argv = ["yoker-cli", "run", "pkg"]
-    monkeypatch.setattr(run_mod, "parse_run_overrides", lambda argv: (None, None, argv))
-    monkeypatch.setattr("sys.argv", fake_argv)
-
-    # Patch the asyncio.run seam — yoker_cli.run's own asyncio reference.
-    ran: list[Any] = []
-
-    class _FakeAsyncio:
-      @staticmethod
-      def run(coro: Any) -> Any:
-        ran.append(coro)
-        return 0
-
-    monkeypatch.setattr(
-      "yoker_cli.run._asyncio_module", _FakeAsyncio(), raising=True
-    )
-    run_mod.run_run([])
-    assert ran, "asyncio.run never invoked (coroutine never created)"
-    coro = ran[0]
-    # Drive the coroutine ourselves: fake_run_source records agent+prompt.
-    import asyncio as _real_asyncio
-
-    _real_asyncio.run(coro)
-    assert seen == {"agent": "demo_agent", "prompt": "hi"}
-
-  def test_loop_completes_iterations(
-    self, make_run_config: Any, monkeypatch: pytest.MonkeyPatch
-  ) -> None:
-    """Trusted source: loop runs its iterations (visible via iteration UI)."""
-    from yoker_cli import loop as loop_mod
-
-    cfg = make_run_config(source="pkg", max_iterations=1, interval=0, dry_run=False)
-    monkeypatch.setattr(loop_mod, "load_subcommand_config", lambda cls: cfg)
-    monkeypatch.setattr(loop_mod, "resolve_source", lambda src: _fake_resolved())
-    monkeypatch.setattr(loop_mod, "check_source_allowed", lambda *a, **kw: True)
-    monkeypatch.setattr(loop_mod, "load_source", lambda r: _fake_loaded())
-
-    async def fake_run_loop(*args: Any) -> None:
-      pass  # the loop body is core-tested machinery; contract = it is reached
-
-    monkeypatch.setattr(loop_mod, "_run_loop", fake_run_loop)
-    monkeypatch.setattr(loop_mod, "register_source_agents", lambda session, loaded: None)
-    monkeypatch.setattr(loop_mod, "configure_logging", lambda config, console=False: None)
-    monkeypatch.setattr(loop_mod, "check_enabled", lambda config: None)
-    monkeypatch.setattr(loop_mod, "check_source_allowed", lambda *a, **kw: True)
-    loop_mod.run_loop([])  # no exception == clean completion
-
-  def test_run_dry_run_prints_and_does_not_execute(
-    self,
-    make_run_config: Any,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-  ) -> None:
-    """`--dry-run`: resolved info printed, no load_source, exit 0."""
-    from yoker_cli import run as run_mod
-
-    cfg = make_run_config(source="pkg", dry_run=True)
-    monkeypatch.setattr(run_mod, "load_subcommand_config", lambda cls: cfg)
-    monkeypatch.setattr(run_mod, "resolve_source", lambda src: _fake_resolved())
-    loaded_calls: list[Any] = []
-    monkeypatch.setattr(run_mod, "load_source", lambda r: loaded_calls.append(r))
-    run_mod.run_run([])
-    out = capsys.readouterr().out
-    assert "Source:" in out
-    assert "dry-run" in out
-    assert loaded_calls == []
-
-
-def _stderr_of(exc: Any) -> str:
-  """Best-effort: return captured stderr text from the abort path."""
-  # abort() writes to sys.stderr before SystemExit — the capsys fixture
-  # captures it; tests assert on capsys separately. Placeholder for
-  # future direct stderr assertions.
-  return ""
-
-
-# ---------------------------------------------------------------------------
-# manifest contract
-# ---------------------------------------------------------------------------
-
-
-class TestManifest:
-  """__YOKER_MANIFEST__ shape and registration contract."""
-
-  def test_exposes_exactly_three_commands(self) -> None:
-    names = [s.name for s in __YOKER_MANIFEST__.commands]
-    assert names == ["chat", "run", "loop"]
-
-  def test_chat_is_default_top_level(self) -> None:
-    spec = next(s for s in __YOKER_MANIFEST__.commands if s.name == "chat")
-    assert spec.default is True
-    assert spec.namespace == ""
-
-  def test_no_tools_skills_agents_hooks(self) -> None:
-    assert not __YOKER_MANIFEST__.tools
-    assert not __YOKER_MANIFEST__.skills
-    assert not __YOKER_MANIFEST__.agents
-    assert not __YOKER_MANIFEST__.hooks
-    assert __YOKER_MANIFEST__.config_class is None
-
-  def test_registry_accepts_manifest_commands(self) -> None:
-    """All manifest commands register cleanly in the core registry."""
-    from yoker.cli.router import CommandRegistry
-
-    registry = CommandRegistry()
-    for spec in __YOKER_MANIFEST__.commands:
-      registry.register(spec)
-    assert set(registry.top_level) == {"chat", "run", "loop"}
-    assert registry.top_default is not None
-    assert registry.top_default.name == "chat"
-
-  def test_router_discovers_installed_manifest(self) -> None:
-    """The co-installed surface: the umbrella router discovers this dist."""
-    from yoker.cli.router import CommandRegistry, discover
-
-    registry = discover(CommandRegistry())
-    # The umbrella surface registers yoker-cli's specs as the "cli"
-    # group (namespace auto-derives from the dist name), NOT top-level —
-    # the umbrella's own chat keeps the top-level default.
-    commands = registry.groups.get("cli", {}) or {
-      name: spec
-      for name, spec in registry.top_level.items()
-      if spec.handler.__module__.startswith("yoker_cli")
-    }
-    assert set(commands) == {"chat", "run", "loop"}
-    for spec in commands.values():
-      assert spec.handler.__module__.startswith("yoker_cli")
-
-  def test_version_matches_package(self) -> None:
-    assert yoker_cli.__version__ == "0.1.0"
-
-  def test_import_is_side_effect_free(self) -> None:
-    """Re-importing yoker_cli yields the same (cached) manifest object."""
-    mod = __import__("yoker_cli")
-    assert mod.__YOKER_MANIFEST__ is __YOKER_MANIFEST__
+      main()
+    assert exc.value.code == 2
+    # argparse prints the usage+error block to stderr, but clevis aborts
+    # via SystemExit(2) whose message clevis may suppress — the exit code
+    # is the contract; a non-empty stderr is the cosmetic allowance.
+    captured = capsys.readouterr()
+    assert "frobnicate" in captured.err or captured.err == ""

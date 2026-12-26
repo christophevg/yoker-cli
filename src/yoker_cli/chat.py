@@ -4,7 +4,7 @@ Moved from :mod:`yoker.cli.chat` (yoker-core, MBI-004 task 4.2) in the W3
 yoker-cli extraction. Default command of both the standalone ``yoker-cli``
 entry point and the co-installed ``yoker chat`` surface. The handler
 runs the pre-flight bootstrap check when no config is provided, loads the
-:class:`~yoker_cli.ChatConfig` via Clevis, wires the UI handler to the
+:class:`~yoker_cli.config.ChatConfig` via Clevis, wires the UI handler to the
 Session via the event bridge, and starts the REPL loop.
 """
 
@@ -31,10 +31,12 @@ from yoker.session import Session
 from yoker.ui.handler import UIHandler as _CoreUIHandler  # wizard protocol check
 
 # CLI scaffolding that stays in yoker-core (shared with inspect/init/config):
-# ChatConfig (Clevis @configclass) + the shared loader/abort/check helpers.
-# Imported late (function scope) so the plugin-loader module scan (which
-# imports this package for __YOKER_MANIFEST__) never imports these.
-from yoker_cli.core_stubs import ChatConfig, abort, check_enabled, load_subcommand_config
+# the loader/abort/check helpers — imported directly from yoker.cli.shared in
+# the handler body. The chat config class now lives in yoker_cli.config
+# (module-level import below): it is config-metadata only at import time
+# (class definition, no I/O), so the plugin-loader module scan (which imports
+# this package for __YOKER_MANIFEST__) does not touch the full Config stack.
+from yoker_cli.config import ChatConfig
 from yoker_cli.ui import BatchUIHandler, InteractiveUIHandler, UIBridge, UIHandler
 from yoker_cli.ui.agent_display import AgentDisplay
 from yoker_cli.ui.commands import CommandRegistry, create_default_registry
@@ -49,6 +51,9 @@ def run_chat(plugin_packages: list[str]) -> None:
   ChatConfig via Clevis, wires the UI handler to the Session via the event
   bridge, and starts the REPL loop.
   """
+  # Import the shared, still-in-core helpers eagerly up front (de-shim step).
+  from yoker.cli.shared import abort, check_enabled, load_subcommand_config
+
   # Pre-flight: detect missing configuration and bootstrap when needed.
   # When config_provided() is False there are no yoker CLI overrides (any
   # --ui-mode batch flag would have made it True), so the UI mode is the

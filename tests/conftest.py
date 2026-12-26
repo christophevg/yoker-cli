@@ -1,4 +1,10 @@
-"""Shared fixtures for the yoker-cli functional test suite."""
+"""Shared fixtures for the yoker-cli functional test suite.
+
+NOTE (DEC-22): the old per-test ``_reset_factories()`` + ``reload()``
+isolation dance is GONE — clevis's subparser registry is never
+conflicted because dispatch no longer re-parses argv per config class;
+the classes register once at module import and are stable.
+"""
 
 from __future__ import annotations
 

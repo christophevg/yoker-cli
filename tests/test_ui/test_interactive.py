@@ -28,6 +28,11 @@ def make_console(output: StringIO) -> Console:
     force_terminal=True,
     color_system=None,
     highlight=False,
+    # Pin width: without it, rich inherits the ambient terminal width, so
+    # panels wrap differently under `make test` (own terminal) vs tox
+    # legs (80 cols) — long sentences split mid-phrase and substring
+    # assertions fail nondeterministically per machine.
+    width=200,
   )
 
 

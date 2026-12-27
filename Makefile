@@ -9,7 +9,7 @@ endif
 
 -include ~/.yoker/Makefile
 
-.PHONY: env-dev env-run install-pythons test test-cov test-all test-file test-one format lint typecheck check run cli build pre-publish publish publish-test clean clean-all help
+.PHONY: env-dev env-run install-pythons test test-cov test-all test-file test-one format lint typecheck check run cli build verify-wheel pre-publish upload publish publish-test clean clean-all help
 
 ## Environment
 
@@ -96,8 +96,10 @@ pre-publish: check-all ## Pre-publication checks (run before publishing)
 	echo "OK: Versions match ($$VERSION_PY)"
 	@echo "Pre-publication checks passed"
 
-publish: clean build pre-publish ## Publish to PyPI (runs pre-publish checks; upload is owner-gated)
-	@echo "READY FOR PUBLICATION — run 'uv run twine upload dist/*' manually (owner-gated)."
+upload: ## Upload to PyPI (DON'T USE UNLESS NEEDED - USE: publish target)
+	uv run twine upload dist/*
+
+publish: clean build pre-publish upload ## Publish to PyPI (runs pre-publish checks)
 
 publish-test: build ## Publish to TestPyPI
 	uv run twine upload --repository testpypi dist/*

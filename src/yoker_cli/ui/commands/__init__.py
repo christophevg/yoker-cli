@@ -118,12 +118,17 @@ class CommandRegistry:
       logger.debug("command_executing", command_name=name, args=args)
       return await cmd.handler(args, agent, ui)
 
-    # Unknown command: try skill invocation.
+    # Unknown command: try skill invocation. resolve() maps bare names to
+    # their namespaced registry key (e.g. /greeting → yoker_plugin_demo:greeting);
+    # full namespaced keys pass through unchanged — subsumes the old
+    # `name in registry` raw-key check.
     registry = agent.skills
-    if registry is not None and name in registry:
-      logger.info("skill_command_dispatch", skill_name=name, args=args)
-      await skill_invoke.handle(name, args, agent, ui)
-      return None
+    if registry is not None:
+      resolved = registry.resolve(name)
+      if resolved is not None:
+        logger.info("skill_command_dispatch", skill_name=name, resolved=resolved, args=args)
+        await skill_invoke.handle(resolved, args, agent, ui)
+        return None
 
     logger.warning(
       "command_not_found",

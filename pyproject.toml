@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "The interactive chat CLI for yoker — chat, run, loop"
 readme = "README.md"
 license = {text = "MIT"}
-requires-python = ">=3.11"
+requires-python = ">=3.11,<3.14"
 authors = [
   {name = "Christophe VG", email = "contact@christophe.vg"}
 ]
@@ -62,11 +62,6 @@ dev = [
 ]
 
 [tool.uv.sources]
-# DEV-ONLY path link (never published): resolves yoker-core to the sibling
-# checkout for local dev; uv strips [tool.uv.sources] from the sdist/wheel
-# resolution when building/publishing (STANDARDS.md). The runtime requirement
-# above (yoker-core>=0.15,<0.16) is what a published install resolves.
-yoker-core = { path = "../yoker-core", editable = true }
 # DEV-ONLY: the synthetic fixture plugin (core's tests/fixtures/plugins/synthetic)
 # used by tests/test_plugin_integration.py (never published).
 yoker-plugin-synthetic = { path = "../yoker-core/tests/fixtures/plugins/synthetic", editable = true }

@@ -9,13 +9,11 @@ package `yoker_cli`, dist `yoker-cli`, script `yoker-cli`).
 
 ## Ecosystem ties
 
-- Depends on `yoker-core` (SDK: router, Agent/Session, config, plugin
-  machinery). The CLI scaffolding it reuses (Clevis config classes,
-  subcommand loader, source resolution) stays in yoker-core for now —
-  imported via :mod:`yoker_cli.core_stubs`, a single indirection module.
-- When co-installed with umbrella `yoker`, the router discovered here
-  exposes `yoker chat|run|loop` (specs registered TOP-LEVEL to match the
-  0.14.x surface).
+- Depends on `yoker-core` (SDK: Agent/Session, config, plugin machinery,
+  sources). App helpers live in this package (`yoker_cli.shared`, DEC-22);
+  zero `yoker.cli.*` imports remain.
+- The umbrella (`yoker_dispatch`) pops the `cli` namespace token and calls
+  `yoker_cli.__main__:main` — same dispatch as the standalone script.
 - Program decisions: `../DECISIONS.md`, `../ECOSYSTEM.md` (owner-owned).
 
 ## Standards
@@ -41,7 +39,7 @@ program level, `../STANDARDS.md`). Hatchling + src layout; floor
 src/yoker_cli/
 ├── __init__.py        # __YOKER_MANIFEST__ (CommandSpec chat/run/loop, TOP-LEVEL) + __version__
 ├── __main__.py        # standalone entry: builds registry from the manifest, reuses yoker.cli.router.route
-├── core_stubs.py      # lazy facade over yoker.cli.{commands,shared,sources} (stays-in-core scaffolding)
+├── shared.py          # app helpers: security, subcommand config, run overrides (relocated from core, DEC-22)
 ├── chat.py            # REPL handler (moved from yoker.cli.chat)
 ├── run.py             # non-interactive run handler (moved from yoker.cli.run)
 ├── loop.py            # interval loop handler (moved from yoker.cli.loop)

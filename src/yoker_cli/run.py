@@ -51,7 +51,7 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 # NOTE: the shim-era `ResolvedSource`/`LoadedSource` re-exports from
-# `yoker_cli.core_stubs` are gone (de-shim): consumers import them directly
+# `yoker_cli.core_stubs` is gone (de-shim): consumers import them directly
 # from `yoker.sources` (single source of truth). App-layer helpers live in
 # `yoker_cli.shared` (DEC-22 relocation from core's yoker.cli.shared) and
 # source machinery in `yoker.sources`; both are imported lazily inside

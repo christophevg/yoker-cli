@@ -23,9 +23,7 @@ class TestResolvePath:
 
   def test_default_path_is_home_yoker_toml(self, tmp_path, monkeypatch):
     """When --path is not given, default to ~/.yoker.toml."""
-    monkeypatch.setattr(
-      "yoker_cli.init._default_config_path", lambda: tmp_path / ".yoker.toml"
-    )
+    monkeypatch.setattr("yoker_cli.init._default_config_path", lambda: tmp_path / ".yoker.toml")
     result = _resolve_path(None)
     assert result == tmp_path / ".yoker.toml"
 

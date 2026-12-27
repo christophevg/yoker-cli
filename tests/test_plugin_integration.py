@@ -116,7 +116,9 @@ class TestPluginSkillCommands:
     mock_process.assert_awaited_once_with("hello world")
 
   @pytest.mark.asyncio
-  async def test_full_command_registry_flow(self, agent_with_synthetic_plugin, synthetic_plugin_config):
+  async def test_full_command_registry_flow(
+    self, agent_with_synthetic_plugin, synthetic_plugin_config
+  ):
     """Test the complete UI-layer command registry flow."""
     registry = create_default_registry()
 

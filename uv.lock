@@ -2824,7 +2824,7 @@ dev = [
     { name = "twine", specifier = ">=6.0.0" },
     { name = "types-pyyaml", specifier = ">=6.0" },
     { name = "yoker-core" },
-    { name = "yoker-plugin-synthetic", editable = "../yoker-core/tests/fixtures/plugins/synthetic" },
+    { name = "yoker-plugin-synthetic", editable = "tests/fixtures/plugins/synthetic" },
 ]
 
 [[package]]
@@ -2850,7 +2850,7 @@ wheels = [
 [[package]]
 name = "yoker-plugin-synthetic"
 version = "0.1.0"
-source = { editable = "../yoker-core/tests/fixtures/plugins/synthetic" }
+source = { editable = "tests/fixtures/plugins/synthetic" }
 
 [[package]]
 name = "zipp"

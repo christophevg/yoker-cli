@@ -62,9 +62,11 @@ dev = [
 ]
 
 [tool.uv.sources]
-# DEV-ONLY: the synthetic fixture plugin (core's tests/fixtures/plugins/synthetic)
-# used by tests/test_plugin_integration.py (never published).
-yoker-plugin-synthetic = { path = "../yoker-core/tests/fixtures/plugins/synthetic", editable = true }
+# DEV-ONLY: the synthetic fixture plugin — IN-REPO COPY under
+# tests/fixtures/ (copied from yoker-core's fixture; fixtures are private
+# test scaffolding, never published). A cross-repo path link into ../yoker-core
+# broke CI clones of this repo alone (resolution needs the sibling tree).
+yoker-plugin-synthetic = { path = "tests/fixtures/plugins/synthetic", editable = true }
 
 [project.urls]
 Homepage = "https://github.com/christophevg/yoker-cli"

@@ -51,17 +51,17 @@ from yoker.session import Session
 from yoker_cli.ui import BatchUIHandler, UIBridge
 
 if TYPE_CHECKING:
-  from yoker.cli.sources import LoadedSource
+  from yoker.sources import LoadedSource
 
   from yoker_cli.config import LoopConfig
 
 logger = get_logger(__name__)
 
-# NOTE (de-shim): LoadedSource resolves directly from `yoker.cli.sources` (the
-# single source of truth). The shared yoker-core scaffolding (yoker.cli.shared)
-# and sources (yoker.cli.sources — relocates in core 0.15; the floor pin
-# guards the path) are imported lazily inside run_loop() so the plugin-loader
-# scan keeps its light module import of this handler module.
+# NOTE (de-shim): LoadedSource resolves directly from `yoker.sources` (the
+# single source of truth). App-layer helpers live in `yoker_cli.shared`
+# (DEC-22 relocation from core's yoker.cli.shared); imported lazily inside
+# run_loop() so the plugin-loader scan keeps its light module import of this
+# handler module.
 
 # Stop after this many consecutive failures (M1 remediation).
 MAX_CONSECUTIVE_FAILURES = 3
@@ -75,21 +75,19 @@ def run_loop(plugin_packages: list[str]) -> None:
   Args:
     plugin_packages: Plugin packages from ``--with`` flags (shared with chat).
   """
-  # Parse --agent and --prompt via local argparse (not Clevis — these are not
-  # Config fields). Strip them from sys.argv before Clevis parses LoopConfig.
-  from yoker.cli.shared import (
+  # Import the shared app helpers eagerly up front (DEC-22 relocation).
+  from yoker.sources import load_source, resolve_source
+
+  from yoker_cli.config import LoopConfig
+  from yoker_cli.shared import (
     MAX_PROMPT_BYTES,
     abort,
     check_enabled,
     load_subcommand_config,
-    load_subcommand_config_with_manifest,
     parse_run_overrides,
     resolve_agent_and_prompt,
     safe_cleanup,
   )
-  from yoker.cli.sources import load_source, resolve_source
-
-  from yoker_cli.config import LoopConfig
 
   cli_agent, cli_prompt, sys.argv = parse_run_overrides(sys.argv)
   # argv normalization for clevis's subcommand-shaped parse (run.py parity):
@@ -134,7 +132,7 @@ def run_loop(plugin_packages: list[str]) -> None:
   # Apply manifest config overrides BEFORE CLI (CLI wins over manifest).
   if resolved.manifest is not None and resolved.manifest.config_overrides:
     try:
-      config = load_subcommand_config_with_manifest(LoopConfig, resolved.manifest.config_overrides)
+      config = load_subcommand_config(LoopConfig, resolved.manifest.config_overrides)
     except (ValueError, SecurityError) as e:
       safe_cleanup(loaded)
       abort(f"Error: {e}\n", 1)
@@ -292,7 +290,7 @@ async def _run_iteration(
     session_id=session_id,
   ) as session:
     # Register source agent definitions (source wins on conflict — owner-confirmed).
-    from yoker.cli.shared import register_source_agents
+    from yoker_cli.shared import register_source_agents
 
     register_source_agents(session, loaded)
 

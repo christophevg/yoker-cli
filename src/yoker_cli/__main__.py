@@ -105,7 +105,7 @@ def main() -> None:
 
 def _parse_plugin_args() -> tuple[list[str], list[str]]:
   """Extract --with plugin arguments before clevis parsing (as 0.14.x)."""
-  from yoker.cli.shared import abort  # still-core scaffolding (strip wave relocates)
+  from yoker_cli.shared import abort
 
   plugin_packages: list[str] = []
   args_to_remove: list[int] = []

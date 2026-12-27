@@ -20,12 +20,6 @@ declares its own ``cmd="chat"`` classes on the shared default parser —
 without the private parser, importing both apps in one process crashes
 with "conflicting subparser: chat". Dispatch reads the same parser via
 ``get_cmd(parser=PARSER)`` in :mod:`yoker_cli.__main__`.
-
-Type-ignoring note: Clevis's ``@configclass`` does not yet propagate the decorated
-class type (clevis issue #37), so under mypy 2.x each decorator line carries
-``# type: ignore[misc, arg-type]``. These comments can be undone (removed) once
-clevis ships the improvement and this package upgrades its clevis dependency
-(carried over verbatim from yoker-core's commands.py).
 """
 
 import argparse
@@ -37,7 +31,12 @@ from yoker.config import Config
 PARSER = argparse.ArgumentParser(prog="yoker cli")
 
 
-@configclass(cmd="chat", default_cmd=True, help="Start the interactive REPL (default subcommand)", parser=PARSER)  # type: ignore[misc, arg-type]
+@configclass(
+  cmd="chat",
+  default_cmd=True,
+  help="Start the interactive REPL (default subcommand)",
+  parser=PARSER,
+)
 class ChatConfig(Config):
   """Config for ``yoker chat``.
 
@@ -61,7 +60,7 @@ class ChatConfig(Config):
   prompt: str = ""
 
 
-@configclass(cmd="run", help="Run an agentic package non-interactively", parser=PARSER)  # type: ignore[misc, arg-type]
+@configclass(cmd="run", help="Run an agentic package non-interactively", parser=PARSER)
 class RunConfig(Config):
   """Config for ``yoker run``.
 
@@ -77,7 +76,7 @@ class RunConfig(Config):
   dry_run: bool = False
 
 
-@configclass(cmd="loop", help="Run an agentic package at intervals", parser=PARSER)  # type: ignore[misc, arg-type]
+@configclass(cmd="loop", help="Run an agentic package at intervals", parser=PARSER)
 class LoopConfig(RunConfig):
   """Config for ``yoker loop``. Extends :class:`RunConfig` with loop fields."""
 

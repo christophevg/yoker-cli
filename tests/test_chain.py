@@ -40,9 +40,7 @@ class TestParserScoping:
 class TestRealChain:
   """The unmocked parse chain: clevis factory parse, TOML layers off."""
 
-  def test_run_source_flag_parses_through_real_chain(
-    self, monkeypatch: pytest.MonkeyPatch
-  ) -> None:
+  def test_run_source_flag_parses_through_real_chain(self, monkeypatch: pytest.MonkeyPatch) -> None:
     """`yoker-cli run --source X --dry-run` fills source/dry_run for real."""
     monkeypatch.setattr("sys.argv", ["yoker-cli", "run", "--source", "some-pkg", "--dry-run"])
     config = get_config(RunConfig, name="test", user=False, project=False, cli=True)

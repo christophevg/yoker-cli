@@ -3942,6 +3942,7 @@ dev = [
     { name = "twine" },
     { name = "types-pyyaml" },
     { name = "yoker-core" },
+    { name = "yoker-plugin-demo" },
 ]
 
 [package.metadata]
@@ -3972,11 +3973,12 @@ dev = [
     { name = "twine", specifier = ">=6.0.0" },
     { name = "types-pyyaml", specifier = ">=6.0" },
     { name = "yoker-core", editable = "../yoker-core" },
+    { name = "yoker-plugin-demo", editable = "../yoker-core/examples/plugins/demo" },
 ]
 
 [[package]]
 name = "yoker-core"
-version = "0.14.1"
+version = "0.15.0"
 source = { editable = "../yoker-core" }
 dependencies = [
     { name = "clevis", extra = ["tomlev"] },
@@ -3984,8 +3986,6 @@ dependencies = [
     { name = "httpx" },
     { name = "litellm" },
     { name = "ollama" },
-    { name = "prompt-toolkit" },
-    { name = "pyfiglet" },
     { name = "python-dotenv" },
     { name = "pyyaml" },
     { name = "rich" },
@@ -3994,14 +3994,12 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "clevis", extras = ["tomlev"], specifier = ">=0.7.0" },
+    { name = "clevis", extras = ["tomlev"], editable = "../../clevis" },
     { name = "dacite", specifier = ">=1.8.0" },
     { name = "httpx", specifier = ">=0.25.0" },
     { name = "litellm", specifier = ">=1.90.0" },
     { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=2.0.0" },
     { name = "ollama", specifier = ">=0.6.0" },
-    { name = "prompt-toolkit", specifier = ">=3.0.0" },
-    { name = "pyfiglet", specifier = ">=1.0.4" },
     { name = "python-dotenv", specifier = ">=1.0.0" },
     { name = "python-magic", marker = "sys_platform != 'win32' and extra == 'magic'", specifier = ">=0.4.27" },
     { name = "python-magic-bin", marker = "sys_platform == 'win32' and extra == 'magic'", specifier = ">=0.4.14" },
@@ -4029,6 +4027,17 @@ dev = [
     { name = "types-pyyaml", specifier = ">=6.0" },
     { name = "yoker-plugin-demo", editable = "../yoker-core/examples/plugins/demo" },
 ]
+
+[[package]]
+name = "yoker-plugin-demo"
+version = "0.1.0"
+source = { editable = "../yoker-core/examples/plugins/demo" }
+dependencies = [
+    { name = "yoker-core" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "yoker-core", editable = "../yoker-core" }]
 
 [[package]]
 name = "zipp"

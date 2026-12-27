@@ -7,7 +7,7 @@ The protocol ensures consistent interface across different UI implementations
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from yoker_cli.ui.agent_display import AgentDisplay
 
@@ -135,7 +135,7 @@ class UIHandler(Protocol):
     ...
 
   def output_tool_call(
-    self, tool_name: str, args: dict[str, object], agent: AgentDisplay | None = None
+    self, tool_name: str, args: dict[str, Any], agent: AgentDisplay | None = None
   ) -> None:
     """Output tool call information.
 
@@ -169,7 +169,7 @@ class UIHandler(Protocol):
     path: str,
     content: str | None,
     content_type: str,
-    metadata: dict[str, object],
+    metadata: dict[str, Any],
   ) -> None:
     """Output tool content (file contents, diff, etc.).
 
@@ -188,7 +188,7 @@ class UIHandler(Protocol):
     duration_ms: int,
     prompt_tokens: int,
     eval_tokens: int,
-    usage_limits: dict[str, object] | None = None,
+    usage_limits: dict[str, Any] | None = None,
     agent: AgentDisplay | None = None,
     context_estimate: int | None = None,
     context_max_tokens: int | None = None,

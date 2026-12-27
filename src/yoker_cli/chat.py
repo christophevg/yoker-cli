@@ -20,15 +20,15 @@ from typing import Any, cast
 from clevis import SecurityError
 from ollama import ResponseError
 from structlog import get_logger
-from yoker.bootstrap import BootstrapResult, BootstrapWizard, config_provided
-from yoker.bootstrap.steps import DOCS_HOME_URL
 from yoker.config import Config
 from yoker.context.session import _bare_session_id
 from yoker.core import Agent
 from yoker.exceptions import NetworkError, TurnAbortedError, YokerError
 from yoker.logging import configure_logging
 from yoker.session import Session
-from yoker.ui.handler import UIHandler as _CoreUIHandler  # wizard protocol check
+
+from yoker_cli.bootstrap import BootstrapResult, BootstrapWizard, config_provided
+from yoker_cli.bootstrap.steps import DOCS_HOME_URL
 
 # CLI scaffolding that stays in yoker-core (shared with inspect/init/config):
 # the loader/abort/check helpers — imported directly from yoker.cli.shared in
@@ -40,6 +40,7 @@ from yoker_cli.config import ChatConfig
 from yoker_cli.ui import BatchUIHandler, InteractiveUIHandler, UIBridge, UIHandler
 from yoker_cli.ui.agent_display import AgentDisplay
 from yoker_cli.ui.commands import CommandRegistry, create_default_registry
+from yoker_cli.ui.handler import UIHandler as _CoreUIHandler  # wizard protocol check
 
 logger = get_logger(__name__)
 
@@ -51,8 +52,8 @@ def run_chat(plugin_packages: list[str]) -> None:
   ChatConfig via Clevis, wires the UI handler to the Session via the event
   bridge, and starts the REPL loop.
   """
-  # Import the shared, still-in-core helpers eagerly up front (de-shim step).
-  from yoker.cli.shared import abort, check_enabled, load_subcommand_config
+  # Import the shared app helpers eagerly up front (DEC-22 relocation).
+  from yoker_cli.shared import abort, check_enabled, load_subcommand_config
 
   # Pre-flight: detect missing configuration and bootstrap when needed.
   # When config_provided() is False there are no yoker CLI overrides (any

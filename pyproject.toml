@@ -24,8 +24,8 @@ classifiers = [
 ]
 keywords = ["agent", "llm", "yoker", "chat", "cli", "harness"]
 dependencies = [
-  "yoker-core>=0.14.1,<0.15",
-  "clevis[tomlev]>=0.7.0",
+  "yoker-core>=0.15,<0.16",
+  "clevis[tomlev]>=0.8.0",
   "prompt_toolkit>=3.0.0",
   "rich>=14.0.0",
   "pyfiglet>=1.0.4",
@@ -53,17 +53,21 @@ dev = [
   "twine>=6.0.0",
   "coveralls>=3.3.0",
   "yoker-core",
+  "yoker-plugin-demo",
 ]
 
 [tool.uv.sources]
 # DEV-ONLY path link (never published): resolves yoker-core to the sibling
 # checkout for local dev; uv strips [tool.uv.sources] from the sdist/wheel
 # resolution when building/publishing (STANDARDS.md). The runtime requirement
-# above (yoker-core>=0.14.1,<0.15) is what a published install resolves.
+# above (yoker-core>=0.15,<0.16) is what a published install resolves.
 yoker-core = { path = "../yoker-core", editable = true }
 # DEV-ONLY: pin clevis to the local C4 build until clevis 0.8.0 (parser=
-# support) is on PyPI; then this line goes and >=0.7.0 picks it up.
+# support) is on PyPI; then this line goes and >=0.8.0 picks it up.
 clevis = { path = "../../clevis", editable = true }
+# DEV-ONLY: the demo plugin used by tests/test_plugin_integration.py lives in
+# core's workspace; link it so cli's dev venv has it available (never published).
+yoker-plugin-demo = { path = "../yoker-core/examples/plugins/demo", editable = true }
 
 [project.urls]
 Homepage = "https://github.com/christophevg/yoker-cli"
@@ -80,6 +84,7 @@ yoker-cli = "yoker_cli.__main__:main"
 # main() runs it (no colon → ep.load() imports the module directly).
 [project.entry-points."yoker.commands"]
 cli = "yoker_cli.__main__"
+init = "yoker_cli.init"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/yoker_cli"]

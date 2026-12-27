@@ -67,7 +67,7 @@ yoker-core = { path = "../yoker-core", editable = true }
 clevis = { path = "../../clevis", editable = true }
 # DEV-ONLY: the demo plugin used by tests/test_plugin_integration.py lives in
 # core's workspace; link it so cli's dev venv has it available (never published).
-yoker-plugin-demo = { path = "../yoker-core/examples/plugins/demo", editable = true }
+yoker-plugin-demo = { path = "../yoker-plugin-demo", editable = true }
 
 [project.urls]
 Homepage = "https://github.com/christophevg/yoker-cli"

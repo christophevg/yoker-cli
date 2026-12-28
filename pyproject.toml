@@ -70,7 +70,7 @@ yoker-plugin-synthetic = { path = "tests/fixtures/plugins/synthetic", editable =
 
 [project.urls]
 Homepage = "https://github.com/christophevg/yoker-cli"
-Documentation = "https://github.com/christophevg/yoker-cli#readme"
+Documentation = "https://yoker-cli.readthedocs.io/"
 Repository = "https://github.com/christophevg/yoker-cli"
 Issues = "https://github.com/christophevg/yoker-cli/issues"
 

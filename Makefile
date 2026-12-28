@@ -9,7 +9,7 @@ endif
 
 -include ~/.yoker/Makefile
 
-.PHONY: env-dev env-run install-pythons test test-cov test-all test-file test-one format lint typecheck check run cli build verify-wheel pre-publish upload publish publish-test clean clean-all help
+.PHONY: env-dev env-run install-pythons test test-cov test-all test-file test-one format lint typecheck check run cli build verify-wheel pre-publish upload publish publish-test clean clean-all docs docs-view help
 
 ## Environment
 
@@ -50,6 +50,14 @@ format-check: lint typecheck  ## Verify code quality (no fixes applied)
 check: format-check test ## Run all quality checks and test
 
 check-all: format-check test-all ## Run all quality checks and test all
+
+## Documentation
+
+docs: ## Build the documentation site (DEC-19 per-project RTD site)
+	cd docs && uv run sphinx-build -M html . _build
+
+docs-view: docs ## Build and open the documentation site
+	open docs/_build/html/index.html
 
 ## Running
 

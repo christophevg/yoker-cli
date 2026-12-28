@@ -72,16 +72,26 @@ verify-wheel: ## Audit built wheel contents (yoker_cli/* + entry_points only)
 		echo "ERROR: wheel contains $$BADCOUNT core-namespace 'yoker/' path(s) — not allowed"; \
 		exit 1; \
 	fi; \
-	echo "OK: no 'yoker/' paths in wheel"
-	@SCRIPTS=$$(unzip -p dist/*.whl '*/entry_points.txt'); \
-	echo "$$SCRIPTS"; \
-	COUNT=$$(echo "$$SCRIPTS" | grep -c '=' || true); \
-	if [ "$$COUNT" != "1" ]; then \
-		echo "ERROR: expected exactly 1 entry point, found $$COUNT"; \
+	echo "OK: no 'yoker/' paths in wheel"; \
+	if ! unzip -l dist/*.whl | grep -q '_yoker_cli_meta.py'; then \
+		echo "ERROR: wheel is missing the top-level constants module _yoker_cli_meta.py"; \
 		exit 1; \
 	fi; \
-	echo "$$SCRIPTS" | grep -q '^yoker-cli = ' || { echo "ERROR: entry point is not yoker-cli"; exit 1; }; \
-	echo "OK: exactly one entry point: yoker-cli"
+	echo "OK: top-level constants module present"
+	@SCRIPTS=$$(unzip -p dist/*.whl '*/entry_points.txt'); \
+	echo "$$SCRIPTS"; \
+	CONSOLE=$$(echo "$$SCRIPTS" | grep -c '^yoker-cli = ' || true); \
+	if [ "$$CONSOLE" != "1" ]; then \
+		echo "ERROR: expected exactly 1 console script 'yoker-cli = ...', found $$CONSOLE"; \
+		exit 1; \
+	fi; \
+	echo "OK: exactly one console script: yoker-cli"; \
+	SUMS=$$(echo "$$SCRIPTS" | grep -cE '^cli = _yoker_cli_meta:|^init = _yoker_cli_meta:' || true); \
+	if [ "$$SUMS" != "2" ]; then \
+		echo "ERROR: expected exactly 2 summary entries pointing at _yoker_cli_meta, found $$SUMS"; \
+		exit 1; \
+	fi; \
+	echo "OK: summaries point at the top-level constants module"
 
 pre-publish: check-all ## Pre-publication checks (run before publishing)
 	@echo "Checking for relative image paths in README..."

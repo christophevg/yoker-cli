@@ -85,8 +85,15 @@ yoker-cli = "yoker_cli.__main__:main"
 cli = "yoker_cli.__main__"
 init = "yoker_cli.init"
 
+[project.entry-points."yoker.commands_summaries"]
+cli = "_yoker_cli_meta:CLI_SUMMARY"
+init = "_yoker_cli_meta:INIT_SUMMARY"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/yoker_cli"]
+# Top-level constants module — see yoker-core's pyproject for why.
+only-include = ["src/yoker_cli", "src/_yoker_cli_meta.py"]
+sources = ["src"]
 core-metadata-version = "2.4"
 
 [tool.hatch.build.targets.sdist]
